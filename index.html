@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Factorial Cockpit — AI-Native Work Surfaces</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body, #root { height: 100%; overflow: hidden; }
+  body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+  input::placeholder { color: #AEAEB8; }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #E2E2E5; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #AEAEB8; }
+  button { font-family: inherit; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useRef, useEffect } = React;
+
+// ─── Inline SVG icon map (no external dependency) ───
+// Each icon is an array of path strings to support compound icons
+const ICON_PATHS = {
+  "house": [["M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"],["M9 22V12h6v10"]],
+  "message-circle": [["M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"]],
+  "folder": [["M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"]],
+  "folder-open": [["M6 14l1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6A2 2 0 0 1 18.44 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.66.9l.82 1.2A2 2 0 0 0 12.07 6H18a2 2 0 0 1 2 2v2"]],
+  "calendar": [["M19 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"],["M16 2v4"],["M8 2v4"],["M3 10h18"]],
+  "users": [["M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"],["M23 21v-2a4 4 0 0 0-3-3.87"],["M16 3.13a4 4 0 0 1 0 7.75"],["M9 7a4 4 0 1 0 0-0.01","fill:none"]],
+  "shield": [["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"]],
+  "bar-chart-3": [["M18 20V10"],["M12 20V4"],["M6 20v-6"]],
+  "search": [["M11 17.25a6.25 6.25 0 1 1 0-12.5 6.25 6.25 0 0 1 0 12.5z"],["M21 21l-4.35-4.35"]],
+  "chevron-down": [["M6 9l6 6 6-6"]],
+  "chevron-left": [["M15 18l-6-6 6-6"]],
+  "chevron-right": [["M9 18l6-6-6-6"]],
+  "clock": [["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"],["M12 7v5l3 3"]],
+  "zap": [["M13 2L3 14h9l-1 8 10-12h-9l1-8z"]],
+  "brain": [["M9.5 2A6.5 6.5 0 0 0 3 8.5c0 2.13 1.03 4.02 2.62 5.2"],["M14.5 2A6.5 6.5 0 0 1 21 8.5c0 2.13-1.03 4.02-2.62 5.2"],["M12 2a3 3 0 0 0-1 5.83V12"],["M12 2a3 3 0 0 1 1 5.83V12"],["M8 14a5 5 0 0 0 8 0"],["M8.5 8.5c-.28.7-.5 1.5-.5 2.5"],["M15.5 8.5c.28.7.5 1.5.5 2.5"],["M9 18h6"],["M10 22h4"]],
+  "target": [["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"],["M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12z"],["M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"]],
+  "eye": [["M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"],["M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"]],
+  "send": [["M22 2L11 13"],["M22 2l-7 20-4-9-9-4 20-7z"]],
+  "plus": [["M12 5v14"],["M5 12h14"]],
+  "bot": [["M12 8V4H8"],["M6 14v1"],["M18 14v1"],["M12 14v1"],["M2 14a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"]],
+  "graduation-cap": [["M22 10l-10-5L2 10l10 5 10-5z"],["M6 12v5c0 1.66 2.69 3 6 3s6-1.34 6-3v-5"]],
+  "clipboard-list": [["M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"],["M15 2H9a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1z"],["M12 11h4"],["M12 16h4"],["M8 11h.01"],["M8 16h.01"]],
+  "file-text": [["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"],["M14 2v6h6"],["M16 13H8"],["M16 17H8"],["M10 9H8"]],
+  "dollar-sign": [["M12 1v22"],["M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"]],
+  "refresh-cw": [["M23 4v6h-6"],["M1 20v-6h6"],["M3.51 9a9 9 0 0 1 14.85-3.36L23 10"],["M1 14l4.64 4.36A9 9 0 0 0 20.49 15"]],
+};
+
+function LIcon({ name, size = 18, strokeWidth = 2, style = {}, color }) {
+  const paths = ICON_PATHS[name];
+  if (!paths) return <span style={{ display: "inline-flex", width: size, height: size, ...style }} />;
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color || "currentColor"} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" style={{ display: "inline-flex", flexShrink: 0, ...style }}>
+      {paths.map((p, i) => <path key={i} d={p[0]} />)}
+    </svg>
+  );
+}
+
+// ─── FACTORIAL THEME ───
+const T = {
+  primary: "#07A2AD", primaryDark: "#05828A", primaryDeep: "#046F76",
+  primaryLight: "#E6F6F7", primarySubtle: "#C9F1F5",
+  oneOrange: "#F97316", oneLavender: "#A4A5DE",
+  dark: "#1E1E31",
+  positive: "#10B881", positiveLight: "rgba(16,184,129,0.1)",
+  warning: "#F97316", warningLight: "rgba(249,115,22,0.1)",
+  critical: "#FF4D4D", criticalLight: "rgba(255,77,77,0.1)",
+  info: "#4DA6FF", infoLight: "rgba(77,166,255,0.1)",
+  promote: "#F5A51C",
+  bg: "#FAFAFA", bgSecondary: "#F4F4F5",
+  card: "#FFFFFF", sidebar: "#FFFFFF", sidebarActive: "#E6F6F7",
+  text: "#1E1E31", textSecondary: "#515164", textMuted: "#868E96", textDisabled: "#AEAEB8",
+  border: "#E2E2E5", borderLight: "#E9ECEF", borderSubtle: "#F4F4F5",
+  shadow: "0 2px 20px 0 hsla(218,48%,10%,0.04)",
+  shadowMd: "0 4px 20px 0 hsla(218,48%,10%,0.08)",
+  shadowLg: "0 8px 30px 0 hsla(218,48%,10%,0.12)",
+  shadowXl: "0 12px 56px 0 hsla(218,48%,10%,0.16)",
+  radiusSm: 8, radius: 10, radiusMd: 12, radiusLg: 14, radiusXl: 16, radiusFull: 9999,
+};
+
+// ─── DOMAIN TAGS ───
+const DOMAINS = {
+  people: { label: "People", color: "#4DA6FF", bg: "rgba(77,166,255,0.1)" },
+  performance: { label: "Performance", color: "#7B5CFA", bg: "rgba(123,92,250,0.08)" },
+  pay: { label: "Pay", color: "#10B881", bg: "rgba(16,184,129,0.1)" },
+  training: { label: "Training", color: "#F97316", bg: "rgba(249,115,22,0.1)" },
+};
+
+// ─── UNIFIED DATA ───
+const UNIFIED = {
+  messages: [
+    { id: 1, agent: "one", time: "08:00", text: "Good morning. I scanned everything overnight. Here's what needs you today:", cards: [
+      { priority: "high", domain: "training", title: "Send GDPR reminders to 8 engineers", detail: "Deadline April 1. Personalized nudges drafted. 2 repeat offenders.", type: "review", timeEstimate: "2 min", actions: ["Send all", "Escalate repeaters", "Review first"] },
+      { priority: "high", domain: "people", title: "Schedule Herrera exit interview", detail: "Last day is Monday — no interview booked. Two Friday PM slots available.", type: "action", timeEstimate: "1 min", actions: ["Book Friday 3pm", "Book Friday 4pm"] },
+      { priority: "high", domain: "pay", title: "Approve Diaz salary adjustment", detail: "Sr Engineer promotion. €58K → €64K. Within band and budget.", type: "action", timeEstimate: "5 min", actions: ["Approve €64K", "Adjust"] },
+      { priority: "medium", domain: "performance", title: "Review feedback drafts for Mendez's 3 reports", detail: "Deadline Friday. Drafted from OKRs, 1:1 notes, peer input.", type: "review", timeEstimate: "5 min", actions: ["Review all 3", "Start with top"] },
+      { priority: "medium", domain: "training", title: "Review Q2 Leadership curriculum", detail: "6-week syllabus from best-rated modules. Needs sign-off.", type: "review", timeEstimate: "10 min", actions: ["Review syllabus", "Approve & publish"] },
+    ]},
+    { id: 2, agent: "one", time: "08:10", text: "Two policy alerts:", cards: [
+      { priority: "medium", domain: "training", title: "Training completion dropped 8% in Engineering", detail: "Root cause: 4 new hires weren't auto-enrolled. I've drafted a fix — auto-enroll within 48h of start date.", type: "review", timeEstimate: "3 min", actions: ["Review draft", "Approve as-is"] },
+      { priority: "low", domain: "pay", title: "4 employees approaching time-off cap", detail: "Days expire April 15 per Spain labor law. Notify managers?", type: "info", timeEstimate: "1 min", actions: ["Send nudges", "Review list"] },
+    ]},
+    { id: 3, agent: "one", time: "08:12", text: "Calibration flag: 2 Engineering outliers rated 'Exceeds' but OKR completion below 60%. Worth discussing with their manager.", cards: [
+      { priority: "low", domain: "performance", title: "Engineering calibration outliers", detail: "Doesn't block the cycle. Flag for discussion?", type: "info", timeEstimate: "2 min", actions: ["Flag for Carlos Diaz", "Dismiss"] },
+    ]},
+    { id: 4, agent: "you", time: "08:18", text: "Flag both for discussion with Carlos. Add it to my 1:1 agenda with him.", cards: [] },
+    { id: 5, agent: "one", time: "08:18", text: "Done. Added 'Q1 calibration outliers' to your 1:1 agenda with Carlos Diaz. Flagged both reviews as pending calibration.", cards: [] },
+    { id: 6, agent: "you", time: "08:20", text: "Book Herrera's exit interview Friday 3pm. And enroll the Barcelona office in Leadership Fundamentals — managers only, deadline end of April.", cards: [] },
+    { id: 7, agent: "one", time: "08:21", text: "Done — two things:", cards: [
+      { priority: "low", domain: "people", title: "Herrera exit interview booked", detail: "Friday March 27, 3:00 PM. Calendar invite sent. Standard exit template attached.", type: "info", timeEstimate: null, actions: [] },
+      { priority: "low", domain: "training", title: "Barcelona enrollment complete", detail: "14 managers identified via org tree. 3 sessions created (Apr 8, 15, 22) at 10:00 AM. Room B3 booked. No conflicts.", type: "info", timeEstimate: null, actions: ["Send invites", "Review list"] },
+    ]},
+    { id: 8, agent: "you", time: "08:23", text: "Send the training invites. And from now on, always escalate repeat offenders to their manager instead of just reminding them.", cards: [] },
+    { id: 9, agent: "one", time: "08:23", text: "Invites sent — 14 calendar invites for April 8, 15, 22 at 10:00 AM.\n\nGot it — I'll remember that. From now on, employees who miss the same training twice will be escalated to their manager automatically instead of getting another reminder.", cards: [] },
+  ],
+  audit: [
+    { time: "08:23", agent: "one", action: "Sent 14 invites for BCN Leadership", domain: "training", status: "done" },
+    { time: "08:23", agent: "one", action: "Learned: escalate repeat offenders to manager", domain: "training", status: "learned" },
+    { time: "08:21", agent: "one", action: "Created 3 sessions + 14 enrollments", domain: "training", status: "done" },
+    { time: "08:21", agent: "one", action: "Booked Herrera exit interview — Friday 3pm", domain: "people", status: "done" },
+    { time: "08:18", agent: "one", action: "Added calibration topic to 1:1 agenda with Diaz", domain: "performance", status: "done" },
+    { time: "08:12", agent: "one", action: "Flagged 2 calibration outliers in Engineering", domain: "performance", status: "done" },
+    { time: "08:10", agent: "one", action: "Surfaced: Eng training completion down 8%", domain: "training", status: "done" },
+    { time: "08:10", agent: "one", action: "Flagged 4 near time-off cap", domain: "pay", status: "done" },
+    { time: "08:05", agent: "one", action: "Drafted GDPR reminders for 8 engineers", domain: "training", status: "needs_review" },
+    { time: "08:05", agent: "one", action: "Reconciled March variable pay (+€2,340 net)", domain: "pay", status: "needs_review" },
+    { time: "08:03", agent: "one", action: "Drafted Q1 feedback for Mendez's 3 reports", domain: "performance", status: "needs_review" },
+    { time: "08:02", agent: "one", action: "Assembled Q2 Leadership syllabus", domain: "training", status: "needs_review" },
+    { time: "08:00", agent: "one", action: "Scanned all domains — prioritized 5 items", status: "done" },
+    { time: "07:45", agent: "one", action: "Updated Q2 compliance deadlines", domain: "training", status: "done" },
+    { time: "07:30", agent: "one", action: "Payroll pre-close: 3 items pending", domain: "pay", status: "done" },
+  ],
+  calendar: {
+    "2026-03-26": [
+      { time: "09:00", title: "Schmidt — Day 1 onboarding", type: "session", agent: false, domain: "people" },
+      { time: "10:00", title: "1:1 with Mendez", type: "meeting", agent: false, domain: "performance" },
+      { time: "10:00", title: "Review GDPR reminder drafts", type: "deadline", agent: true, domain: "training" },
+      { time: "11:00", title: "1:1 with Marina", type: "meeting", agent: false },
+      { time: "14:00", title: "Review cycle check-in", type: "meeting", agent: false, domain: "performance" },
+      { time: "14:00", title: "Leadership curriculum review", type: "session", agent: true, domain: "training" },
+      { time: "EOD", title: "Puig leave decision", type: "deadline", agent: true, domain: "pay" },
+    ],
+    "2026-03-27": [
+      { time: "10:00", title: "Team standup", type: "meeting", agent: false },
+      { time: "10:00", title: "Engagement pulse", type: "session", agent: true, domain: "performance" },
+      { time: "15:00", title: "Herrera exit interview", type: "meeting", agent: true, domain: "people" },
+    ],
+    "2026-03-28": [
+      { time: "09:30", title: "Onboarding check-in", type: "session", agent: true, domain: "people" },
+      { time: "All day", title: "March payroll close", type: "deadline", agent: true, domain: "pay" },
+      { time: "All day", title: "Q1 review deadline", type: "deadline", agent: false, domain: "performance" },
+    ],
+    "2026-03-30": [{ time: "09:00", title: "Probation reviews due", type: "deadline", agent: false, domain: "people" }],
+    "2026-03-31": [
+      { time: "09:00", title: "Monthly completion report", type: "session", agent: true, domain: "training" },
+      { time: "All day", title: "Herrera last day", type: "deadline", agent: true, domain: "people" },
+    ],
+    "2026-04-01": [
+      { time: "09:00", title: "Q2 payroll cycle", type: "session", agent: false, domain: "pay" },
+      { time: "All day", title: "GDPR refresher deadline", type: "deadline", agent: true, domain: "training" },
+    ],
+    "2026-04-08": [{ time: "10:00", title: "BCN Leadership — Session 1", type: "session", agent: false, domain: "training" }],
+    "2026-04-15": [{ time: "10:00", title: "BCN Leadership — Session 2", type: "session", agent: false, domain: "training" }],
+    "2026-04-22": [{ time: "10:00", title: "BCN Leadership — Session 3", type: "session", agent: false, domain: "training" }],
+  },
+  onePolicies: [
+    { name: "Draft-only communications", description: "All employee-facing messages must be reviewed before sending. ONE drafts but cannot send directly.", domain: "general", mandatory: true },
+    { name: "GDPR data handling", description: "Personal data must be redacted from shared summaries. Full data only in 1:1 context.", domain: "general", mandatory: true },
+    { name: "Country-specific labor law", description: "Apply correct employment regulations per employee's jurisdiction. Spain, Germany, France, UK.", domain: "people", mandatory: true },
+    { name: "Contract changes require approval", description: "Any modification to employment contracts needs manager + HR sign-off.", domain: "people", mandatory: true },
+    { name: "Probation review deadline", description: "Probation decisions due 30 days before contract expiry. No extensions without VP approval.", domain: "people", mandatory: true },
+    { name: "Draft-only feedback", description: "Performance reviews must be reviewed by manager before delivery to employee.", domain: "performance", mandatory: true },
+    { name: "Calibration checks", description: "Flag ratings that deviate >1 level from OKR completion distribution.", domain: "performance", mandatory: true },
+    { name: "Review cycle deadlines", description: "All reviews must be submitted before cycle close. No extensions without VP approval.", domain: "performance", mandatory: true },
+    { name: "Compensation changes require approval", description: "Salary adjustments, promotions, and bonuses must be manually approved.", domain: "pay", mandatory: true },
+    { name: "Payroll freeze window", description: "No payroll changes after the 25th of each month unless manually overridden by Finance.", domain: "pay", mandatory: true },
+    { name: "Country-specific tax rules", description: "Apply correct tax calculations per employee's jurisdiction. Auto-updated quarterly.", domain: "pay", mandatory: true },
+    { name: "Overtime threshold alerts", description: "Flag any employee exceeding 10h overtime in a single week.", domain: "pay", mandatory: true },
+    { name: "Mandatory compliance training", description: "New hires must complete required courses within 30 days of start date.", domain: "training", mandatory: true },
+    { name: "Certification expiry enforcement", description: "Employees with expiring certifications blocked from relevant tasks 7 days before expiry.", domain: "training", mandatory: true },
+    { name: "External training budget cap", description: "Requests over €500 require manager approval. Over €2,000 requires VP approval.", domain: "training", mandatory: true },
+    { name: "Auto-enrollment trigger", description: "PENDING REVIEW — Auto-enroll new hires in mandatory training within 48h of start date.", domain: "training", mandatory: false },
+  ],
+  cloneMemory: [
+    { text: "Review everything before it goes out — never auto-approve or auto-send", learned: "From 3 onboarding + 2 compliance cycles", date: "Feb 2026", category: "Preferences" },
+    { text: "Exit interviews at end of day, not morning", learned: "You told me on Jan 15", date: "Jan 2026", category: "Preferences" },
+    { text: "Training sessions at 10:00 AM, avoid afternoons. Always book a room", learned: "From 5 session bookings", date: "Mar 2026", category: "Preferences" },
+    { text: "Summarize as diffs and net impact — not full docs or line-by-line", learned: "From feedback on policy v2 + variable pay", date: "Mar 2026", category: "Preferences" },
+    { text: "1:1 prep summaries the day before, not morning-of", learned: "You told me on Feb 10", date: "Feb 2026", category: "Preferences" },
+    { text: "Edit feedback tone personally — don't let AI adjust it", learned: "From 2 review cycles", date: "Mar 2026", category: "Preferences" },
+    { text: "Marina prefers async updates — don't schedule meetings for status", learned: "From 4 interactions", date: "Feb 2026", category: "Team" },
+    { text: "Herrera's exit was unexpected to him — handle sensitively", learned: "You told me on Mar 20", date: "Mar 2026", category: "Team" },
+    { text: "Mendez's 3 reports are high performers — feedback should challenge, not just praise", learned: "From last review", date: "Mar 2026", category: "Team" },
+    { text: "Carlos Diaz's team has 2 engineers who skip training — escalate to Carlos, not HR", learned: "From Feb compliance cycle", date: "Feb 2026", category: "Team" },
+    { text: "Puig gets stressed about coverage — check sprint calendar before approving his leave", learned: "From Mar 2026 situation", date: "Mar 2026", category: "Team" },
+    { text: "Escalate repeat training offenders to their manager instead of re-reminding", learned: "You told me just now", date: "Today", category: "Decisions" },
+    { text: "Don't share raw eNPS with team leads — always review first", learned: "From last 2 quarters", date: "Mar 2026", category: "Decisions" },
+    { text: "Junior engineers in BCN capped at €58K — rejected €64K last cycle", learned: "You decided in Feb 2026", date: "Feb 2026", category: "Decisions" },
+    { text: "Q2 Leadership curriculum approved — no more changes unless Marina asks", learned: "You decided on Mar 25", date: "Mar 2026", category: "Decisions" },
+  ],
+  cloneAutomations: [
+    { name: "Morning scan", trigger: "Daily at 08:00", description: "Scan all domains — prioritize by urgency, brief you in chat" },
+    { name: "Compliance deadline scan", trigger: "Daily at 09:00", description: "Check all upcoming compliance deadlines, flag overdue" },
+    { name: "1:1 prep summaries", trigger: "Day before each 1:1", description: "Compile data + talking points across all domains" },
+    { name: "Payroll pre-close check", trigger: "25th monthly", description: "Reconcile pending adjustments, flag anything unsigned" },
+    { name: "Contract expiry watch", trigger: "Every 4 hours", description: "Check for contracts expiring within 90 days" },
+    { name: "Certification expiry watch", trigger: "Wednesdays", description: "Scan for certifications expiring within 30 days" },
+    { name: "Monthly completion report", trigger: "1st of each month", description: "Generate training completion summary across all teams" },
+  ],
+  stats: { processed: 85, drafts: 8, open: 14 },
+};
+
+// ─── ORG TREE ───
+const ORG_TREE = {
+  name: "Bernat Farrero", role: "CEO", hasClone: true, dept: "Executive",
+  children: [
+    { name: "Emma Sesmero Diaz", role: "VP Product", hasClone: true, dept: "Product", children: [
+      { name: "Gregory Bevilacqua", role: "Sr Product Director", hasClone: true, dept: "Product", children: [
+        { name: "Marina Tudela", role: "Staff PM / GPM", hasClone: true, dept: "Training", children: [
+          { name: "Andres Sucre", role: "Senior PM 1", hasClone: true, dept: "Training", isYou: true, children: [] },
+        ]},
+        { name: "Laura Mendez", role: "PM", dept: "Performance", note: "Q1 reviews pending", children: [] },
+        { name: "David Torres", role: "PM", dept: "Recruitment", children: [] },
+      ]},
+      { name: "Sara Lopez", role: "Sr Product Director", hasClone: true, dept: "Core HR", children: [
+        { name: "Carlos Ruiz", role: "PM", dept: "Time & Attendance", children: [] },
+        { name: "Ana Martin", role: "PM", dept: "Payroll", children: [] },
+      ]},
+    ]},
+    { name: "Roger Campos", role: "VP Engineering", hasClone: true, dept: "Engineering", children: [
+      { name: "Carlos Diaz", role: "Eng Manager", hasClone: true, dept: "Eng — Training", note: "Promotion pending", children: [
+        { name: "Anna Schmidt", role: "Engineer", dept: "Eng — Training", note: "Onboarding Day 1", children: [] },
+        { name: "Jorge Lopez", role: "Sr Engineer", dept: "Eng — Training", children: [] },
+        { name: "Elena Vega", role: "Engineer", dept: "Eng — Training", children: [] },
+      ]},
+      { name: "Marc Font", role: "Eng Manager", dept: "Eng — Core", children: [
+        { name: "Pablo Garcia", role: "Sr Engineer", dept: "Eng — Core", children: [] },
+        { name: "Lucia Fernandez", role: "Engineer", dept: "Eng — Core", children: [] },
+      ]},
+    ]},
+    { name: "Sofia Romero", role: "Head of CS", dept: "Customer Success", note: "eNPS alert", children: [
+      { name: "Tomas Herrera", role: "CS Manager", dept: "CS — Enterprise", leaving: true, note: "Last day Mar 31", children: [] },
+      { name: "Maria Garcia", role: "CS Manager", dept: "CS — SMB", children: [] },
+    ]},
+    { name: "Marc Puig", role: "Head of Design", dept: "Design", note: "Leave request", children: [
+      { name: "Isabel Navarro", role: "Sr Designer", dept: "Design", children: [] },
+      { name: "Ramon Castillo", role: "Designer", dept: "Design", children: [] },
+    ]},
+  ],
+};
+
+const VIEWS = { home: { label: "Home", icon: "house" }, ask: { label: "Chat", icon: "message-circle" }, workspace: { label: "Workspace", icon: "folder" }, planner: { label: "Planner", icon: "calendar" }, org: { label: "Org Tree", icon: "users" }, policies: { label: "Policies", icon: "shield" }, reports: { label: "Reports", icon: "bar-chart-3" } };
+const AG = { one: { label: "ONE", bg: T.dark, letter: "1", border: "#515164" }, you: { label: "You", bg: T.primary, letter: "A", border: T.primaryDark } };
+const PRI = { high: { label: "Urgent", color: T.critical }, medium: { label: "Medium", color: T.warning }, low: { label: "Info", color: T.textDisabled } };
+const CAL_S = { meeting: { bg: T.bg, color: T.textSecondary, dot: T.textMuted }, session: { bg: T.bg, color: T.textSecondary, dot: T.textDisabled }, deadline: { bg: T.bg, color: T.textSecondary, dot: T.text } };
+
+// ─── Atoms ───
+function Badge({ label, color }) { return <span style={{ fontSize: 10, fontWeight: 600, color, letterSpacing: "0.02em", textTransform: "uppercase" }}>{label}</span>; }
+function DomainTag({ domain }) { const d = DOMAINS[domain]; if (!d) return null; return <span style={{ fontSize: 10, fontWeight: 500, color: T.textMuted, letterSpacing: 0.2 }}>{d.label}</span>; }
+function CountBadge({ count }) { return <span style={{ fontSize: 11, background: T.bg, color: T.textSecondary, padding: "2px 8px", borderRadius: T.radius, fontWeight: 600 }}>{count}</span>; }
+function AgentAvatar({ agent, size = 28 }) { const c = AG[agent]; return <div style={{ width: size, height: size, borderRadius: "50%", background: c.bg, border: `2px solid ${c.border}`, display: "flex", alignItems: "center", justifyContent: "center", color: "white", fontWeight: 700, fontSize: size * 0.38, flexShrink: 0 }}>{c.letter}</div>; }
+function Section({ iconName, title, count, defaultOpen = false, children }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <button onClick={() => setOpen(!open)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "0 0 10px", border: "none", background: "transparent", cursor: "pointer" }}>
+        <LIcon name={iconName} size={13} color={T.textMuted} />
+        <span style={{ fontSize: 12, fontWeight: 600, color: T.text }}>{title}</span>
+        {count !== undefined && <CountBadge count={count} />}
+        <div style={{ flex: 1 }} />
+        <LIcon name="chevron-down" size={12} color={T.textMuted} style={{ transform: open ? "rotate(0)" : "rotate(-90deg)", transition: "transform .2s" }} />
+      </button>
+      {open && <div>{children}</div>}
+    </div>
+  );
+}
+
+// ─── CHAT VIEW ───
+function ChatView({ data }) {
+  const ref = useRef(null);
+  useEffect(() => { if (ref.current) ref.current.scrollTop = ref.current.scrollHeight; }, [data]);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+      <div ref={ref} style={{ flex: 1, overflowY: "auto" }}>
+        {data.messages.map(msg => (
+          <div key={msg.id} style={{ padding: "16px 24px", borderBottom: `1px solid ${T.borderLight}`, background: msg.agent === "you" ? T.bg : T.card }}>
+            <div style={{ display: "flex", gap: 12, alignItems: "flex-start", maxWidth: 640, margin: "0 auto" }}>
+              <AgentAvatar agent={msg.agent} size={28} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                  <span style={{ fontWeight: 600, fontSize: 13, color: T.text }}>{AG[msg.agent].label}</span>
+                  <span style={{ fontSize: 11, color: T.textMuted }}>{msg.time}</span>
+                </div>
+                <p style={{ margin: 0, fontSize: 13, color: T.textSecondary, lineHeight: 1.6, whiteSpace: "pre-line" }}>{msg.text}</p>
+                {msg.cards.length > 0 && (
+                  <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+                    {msg.cards.map((card, ci) => {
+                      const p = PRI[card.priority];
+                      return (
+                        <div key={ci} style={{ background: T.bg, border: `1px solid ${T.borderLight}`, borderRadius: T.radius, padding: "12px 14px" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+                            <Badge {...p} />
+                            <span style={{ color: T.textDisabled }}>·</span>
+                            {card.domain && <DomainTag domain={card.domain} />}
+                            {card.timeEstimate && <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11, color: T.textDisabled, marginLeft: "auto" }}><LIcon name="clock" size={10} color={T.textDisabled} /> ~{card.timeEstimate}</span>}
+                          </div>
+                          <div style={{ fontSize: 13, fontWeight: 600, color: T.text, marginBottom: 2 }}>{card.title}</div>
+                          <div style={{ fontSize: 12, color: T.textMuted, lineHeight: 1.5, marginBottom: card.actions.length ? 10 : 0 }}>{card.detail}</div>
+                          {card.actions.length > 0 && (
+                            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                              {card.actions.map((a, j) => (
+                                <button key={j} style={{ padding: "5px 12px", fontSize: 12, fontWeight: 500, borderRadius: T.radiusSm, cursor: "pointer", border: `1px solid ${T.border}`, background: T.card, color: j === 0 ? T.text : T.textSecondary, transition: "all 0.15s" }}>{a}</button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── ASK VIEW ───
+const ASK_THREAD = [
+  { id: 1, agent: "you", text: "I need to give tough feedback to someone on my team who's underperforming. How should I approach it?" },
+  { id: 2, agent: "one", text: "Start with the specific behavior and its impact — not the person. Frame it as a gap between expectations and output, and ask them what's getting in the way before jumping to solutions.\n\nMarina covered exactly this in last month's session for new managers:", video: { title: "Giving constructive feedback on underperformance", session: "Running Effective Reviews — New Manager Training", speaker: "Marina Tudela", date: "Feb 18, 2026", timestampStart: "23:10", timestampEnd: "25:44", duration: "2m 34s" }, followUp: "She also covers the follow-up framework — how to set a 30-day improvement plan and check in without micromanaging. Want me to pull that clip too?" },
+  { id: 3, agent: "you", text: "Yes, pull that one too." },
+  { id: 4, agent: "one", text: "Here's the segment on structuring a 30-day plan:", video: { title: "Setting up a 30-day improvement plan", session: "Running Effective Reviews — New Manager Training", speaker: "Marina Tudela", date: "Feb 18, 2026", timestampStart: "31:02", timestampEnd: "33:18", duration: "2m 16s" }, followUp: "3 other managers in your company have asked ONE about this topic in the last quarter. The most common follow-up was about documenting the conversation for HR." },
+];
+
+function AskView() {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+      <div style={{ flex: 1, overflowY: "auto", background: T.card }}>
+        <div style={{ maxWidth: 640, margin: "0 auto", padding: "32px 24px" }}>
+          {ASK_THREAD.map((msg) => (
+            <div key={msg.id} style={{ marginBottom: msg.agent === "you" ? 24 : 32 }}>
+              {msg.agent === "you" ? (
+                <p style={{ margin: 0, fontSize: 14, color: T.text, lineHeight: 1.6, fontWeight: 500 }}>{msg.text}</p>
+              ) : (
+                <div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
+                    <AgentAvatar agent="one" size={20} />
+                    <span style={{ fontSize: 12, fontWeight: 600, color: T.textMuted }}>{AG.one.label}</span>
+                  </div>
+                  <p style={{ margin: 0, fontSize: 14, color: T.textSecondary, lineHeight: 1.75, whiteSpace: "pre-line" }}>{msg.text}</p>
+                  {msg.video && (
+                    <div style={{ marginTop: 16, borderRadius: T.radius, overflow: "hidden", border: `1px solid ${T.borderLight}` }}>
+                      <div style={{ position: "relative", background: T.dark, height: 180, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+                        <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 32, display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 2, padding: "0 40px", opacity: 0.12 }}>
+                          {Array.from({ length: 48 }, (_, i) => {
+                            const h = 12 + Math.sin(i * 0.4) * 20 + Math.random() * 30;
+                            return <div key={i} style={{ width: 3, height: h, background: "white", borderRadius: 1, flexShrink: 0 }} />;
+                          })}
+                        </div>
+                        <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 32, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", padding: "0 14px", gap: 8 }}>
+                          <span style={{ fontSize: 10, color: "rgba(255,255,255,0.5)", fontFamily: "monospace" }}>{msg.video.timestampStart}</span>
+                          <div style={{ flex: 1, height: 2, background: "rgba(255,255,255,0.1)", borderRadius: 2, position: "relative" }}>
+                            <div style={{ position: "absolute", left: 0, top: 0, height: "100%", width: "40%", background: "rgba(255,255,255,0.35)", borderRadius: 2 }} />
+                            <div style={{ position: "absolute", left: "40%", top: "50%", transform: "translate(-50%, -50%)", width: 8, height: 8, borderRadius: "50%", background: "white" }} />
+                          </div>
+                          <span style={{ fontSize: 10, color: "rgba(255,255,255,0.5)", fontFamily: "monospace" }}>{msg.video.timestampEnd}</span>
+                        </div>
+                        <div style={{ width: 48, height: 48, borderRadius: "50%", background: "rgba(255,255,255,0.1)", display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid rgba(255,255,255,0.12)", zIndex: 1 }}>
+                          <div style={{ width: 0, height: 0, borderTop: "8px solid transparent", borderBottom: "8px solid transparent", borderLeft: "14px solid white", marginLeft: 3 }} />
+                        </div>
+                        <div style={{ position: "absolute", top: 10, right: 12, background: "rgba(0,0,0,0.5)", borderRadius: 4, padding: "2px 6px", fontSize: 10, color: "rgba(255,255,255,0.7)", fontFamily: "monospace" }}>{msg.video.duration}</div>
+                        <div style={{ position: "absolute", top: 10, left: 12, display: "flex", alignItems: "center", gap: 5, background: "rgba(0,0,0,0.5)", borderRadius: 4, padding: "2px 8px" }}>
+                          <div style={{ width: 5, height: 5, borderRadius: "50%", background: T.positive }} />
+                          <span style={{ fontSize: 10, color: "rgba(255,255,255,0.7)" }}>{msg.video.speaker}</span>
+                        </div>
+                      </div>
+                      <div style={{ padding: "10px 14px", background: T.bg }}>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: T.text }}>{msg.video.title}</div>
+                        <div style={{ fontSize: 12, color: T.textMuted, marginTop: 2 }}>{msg.video.session} <span style={{ color: T.textDisabled }}>·</span> {msg.video.date}</div>
+                      </div>
+                    </div>
+                  )}
+                  {msg.followUp && <p style={{ margin: "14px 0 0", fontSize: 13, color: T.textMuted, lineHeight: 1.6 }}>{msg.followUp}</p>}
+                </div>
+              )}
+            </div>
+          ))}
+          <div style={{ display: "flex", alignItems: "center", gap: 6, paddingTop: 8, borderTop: `1px solid ${T.borderSubtle}` }}>
+            <LIcon name="brain" size={12} color={T.textDisabled} />
+            <span style={{ fontSize: 11, color: T.textMuted }}>2 clips from <span style={{ fontWeight: 500, color: T.textSecondary }}>Running Effective Reviews</span> (Feb 18) — 14 attendees, 4.6/5 rating</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── WORKSPACE ───
+const KIND_META = {
+  course: { label: "Course", icon: "graduation-cap" },
+  session: { label: "Session", icon: "users" },
+  survey: { label: "Survey", icon: "clipboard-list" },
+  review: { label: "Review", icon: "target" },
+  doc: { label: "Doc", icon: "file-text" },
+  request: { label: "Request", icon: "dollar-sign" },
+};
+const STATUS_META = {
+  live: { label: "Live", color: T.positive },
+  draft: { label: "Draft", color: T.textDisabled },
+  completed: { label: "Completed", color: T.textMuted },
+  in_progress: { label: "In progress", color: T.warning },
+  pending: { label: "Pending", color: T.warning },
+  upcoming: { label: "Upcoming", color: T.textSecondary },
+  approved: { label: "Approved", color: T.positive },
+  rejected: { label: "Rejected", color: T.critical },
+};
+
+const WORKSPACES = [
+  { id: "q1-perf", title: "Q1 Performance Cycle", updated: "3h ago", status: "in_progress", team: "Engineering · 12 reports",
+    summary: { total: 12, done: 7, overdue: 2, needsYou: 3 },
+    brief: "You're 67% through the cycle with 3 weeks to go. The main blocker is Pablo and Elena — they haven't submitted self-assessments and the deadline is April 1.\n\nI've drafted all 5 of your manager reviews based on 1:1 notes, peer feedback, and goal progress. They need about 10 minutes of your review before I can send them.\n\nCalibration with the Eng leads is confirmed for April 2. Luca and Ana have submitted their calibration inputs already. I'd suggest reviewing Carlos's case before then — his promotion to Senior is the one that'll get debated.",
+    questions: ["Review the 5 manager reviews", "Send Pablo and Elena a reminder", "Prep me for the calibration session", "How does Carlos compare to the senior bar?"],
+    items: [
+      { id: 20, kind: "review", title: "Self assessments", status: "in_progress", stat: "9/12 submitted · 2 overdue" },
+      { id: 21, kind: "review", title: "Manager reviews — your 5 directs", status: "pending", stat: "ONE drafted all 5 · 10 min to review" },
+      { id: 22, kind: "review", title: "Peer feedback collection", status: "in_progress", stat: "34/48 received · 3 reminders sent" },
+      { id: 23, kind: "session", title: "Calibration session — Eng leads", status: "upcoming", stat: "Apr 2 · 4 attendees confirmed" },
+      { id: 24, kind: "session", title: "Running Effective Reviews — Training", status: "completed", stat: "Recorded · 18 attended · Feb 18" },
+      { id: 25, kind: "doc", title: "Calibration criteria & rating bands", status: "live", stat: "Updated for Q1" },
+      { id: 26, kind: "survey", title: "Manager Effectiveness Survey", status: "live", stat: "8/12 responses · closes Apr 5" },
+    ]},
+  { id: "gdpr", title: "GDPR Compliance 2026", updated: "2h ago", status: "live", team: "All Engineering · 42 people",
+    summary: { total: 42, done: 34, overdue: 8, needsYou: 1 },
+    brief: "You're at 81% completion with a hard deadline of April 1 — 5 days away. The 8 people who haven't completed are mostly on the Barcelona team (5 of 8). I've already sent two reminders.\n\nI scheduled a targeted Q&A session on April 3 for the overdue group. The Data Handling Policy v3 still needs legal sign-off from Marta — that's the one thing blocking you from full compliance.\n\nGood news: the feedback survey shows 4.3/5 satisfaction so far. The Deep Dive session from March 12 was the highest-rated compliance training this year.",
+    questions: ["Who exactly are the 8 overdue?", "Escalate to their managers", "Send a final reminder with deadline", "What happens if we miss April 1?"],
+    items: [
+      { id: 1, kind: "course", title: "GDPR Refresher 2026", status: "live", stat: "34/42 completed · 8 overdue · deadline Apr 1" },
+      { id: 2, kind: "session", title: "GDPR Deep Dive — Engineering", status: "completed", stat: "Recorded · 28 attended · Mar 12" },
+      { id: 3, kind: "session", title: "GDPR Q&A — Remaining 8", status: "upcoming", stat: "Apr 3 · targeted at overdue group" },
+      { id: 4, kind: "survey", title: "GDPR Training Feedback", status: "live", stat: "22/42 responses" },
+      { id: 5, kind: "doc", title: "GDPR Compliance Checklist — Spain", status: "live", stat: "Updated Mar 20" },
+      { id: 6, kind: "doc", title: "Data Handling Policy v3", status: "draft", stat: "Needs legal review" },
+    ]},
+  { id: "leadership-bcn", title: "Leadership Program — Barcelona", updated: "1d ago", status: "draft", team: "BCN Managers · 14 people",
+    summary: { total: 14, done: 0, overdue: 0, needsYou: 2 },
+    brief: "This program hasn't launched yet. You have 14 managers identified, 3 sessions scheduled starting April 8, and a course in draft.\n\nTwo things need you: the course needs to be published so managers can see the pre-work, and Lucía Ramos's facilitator contract (€2,400) needs VP approval — Emma hasn't responded to the request you sent March 20.\n\nI'd suggest publishing the course next week and nudging Emma. If the facilitator falls through, I can suggest internal alternatives — Marina ran a similar program in Madrid last year.",
+    questions: ["Nudge Emma about the facilitator budget", "Publish the course now", "What did Marina's Madrid program look like?", "Draft pre-work for the 14 managers"],
+    items: [
+      { id: 10, kind: "course", title: "Leadership Fundamentals", status: "draft", stat: "14 managers identified · not yet published" },
+      { id: 11, kind: "session", title: "Session 1 — Self-Awareness", status: "upcoming", stat: "Apr 8 · Room B3" },
+      { id: 12, kind: "session", title: "Session 2 — Giving Feedback", status: "upcoming", stat: "Apr 15 · Room B3" },
+      { id: 13, kind: "session", title: "Session 3 — Difficult Conversations", status: "upcoming", stat: "Apr 22 · Room B3" },
+      { id: 14, kind: "survey", title: "Post-Program Assessment", status: "draft", stat: "Not sent yet" },
+      { id: 15, kind: "request", title: "External facilitator — Lucía Ramos", status: "pending", stat: "€2,400 · Needs VP approval" },
+    ]},
+  { id: "schmidt-onb", title: "Onboarding — Anna Schmidt", updated: "1d ago", status: "in_progress", team: "New hire · Day 2",
+    summary: { total: 6, done: 2, overdue: 0, needsYou: 1 },
+    brief: "Anna is on Day 2 and progressing well. She completed Company Culture & Values on Day 1 and is halfway through Engineering Tooling.\n\nYour 1:1 with her is tomorrow (March 28, 30 min). Based on her interview notes, she was hired to lead the payments integration — you might want to set initial 30-day goals around that.\n\nShe doesn't know anyone on the team yet besides you. Carlos would be a natural onboarding buddy — he's senior, has bandwidth, and his mentoring skill is a growth area. Two birds, one stone.",
+    questions: ["Draft 30-day goals for Anna", "Assign Carlos as onboarding buddy", "What did we discuss in her interviews?", "Prep me for tomorrow's 1:1"],
+    items: [
+      { id: 40, kind: "course", title: "Company Culture & Values", status: "completed", stat: "Completed Day 1" },
+      { id: 41, kind: "course", title: "Engineering Tooling & Workflows", status: "in_progress", stat: "2/5 modules done" },
+      { id: 42, kind: "course", title: "GDPR & Data Handling", status: "pending", stat: "Auto-enrolled · due in 28 days" },
+      { id: 43, kind: "session", title: "Meet the team — Eng standup", status: "completed", stat: "Attended Mar 26" },
+      { id: 44, kind: "session", title: "1:1 with manager (you)", status: "upcoming", stat: "Mar 28 · 30 min" },
+      { id: 45, kind: "doc", title: "90-day onboarding plan", status: "live", stat: "Created by ONE · customized for role" },
+    ]},
+  { id: "hire-be", title: "Hiring — Senior Backend Engineer", updated: "4h ago", status: "in_progress", team: "Engineering · Open role",
+    summary: { total: 5, done: 2, overdue: 0, needsYou: 2 },
+    brief: "You have two decisions to make. Laia Ferrer finished her final round with a 4.2 avg panel score — she's your strongest candidate and the hiring window closes next week. If you want to extend an offer, I can draft it based on the approved band.\n\nTom Weiß has his technical screen tomorrow (March 28) with you and Carlos. I pulled his GitHub and prior roles — he has strong distributed systems experience but less product context than Laia.\n\nPriya was rejected on March 18. You've seen 84 applications total. Pipeline is healthy but Laia is clearly the frontrunner.",
+    questions: ["Draft the offer for Laia", "Prep me for Tom's technical screen", "Compare Laia vs Tom side by side", "How long has this role been open?"],
+    items: [
+      { id: 70, kind: "doc", title: "Job description & role requirements", status: "live", stat: "Published Feb 20 · 84 applications" },
+      { id: 71, kind: "doc", title: "Interview scorecard template", status: "live", stat: "4 competencies defined" },
+      { id: 72, kind: "review", title: "Candidate: Laia Ferrer — Final round", status: "pending", stat: "Panel scores: 4.2 avg · offer decision needed" },
+      { id: 73, kind: "review", title: "Candidate: Tom Weiß — Technical screen", status: "in_progress", stat: "Scheduled Mar 28 · you + Carlos" },
+      { id: 74, kind: "review", title: "Candidate: Priya Sharma — Rejected", status: "completed", stat: "Culture fit concern · Mar 18" },
+      { id: 75, kind: "doc", title: "Onboarding plan draft", status: "draft", stat: "ONE pre-generated from role requirements" },
+    ]},
+  { id: "q4-perf", title: "Q4 2025 Performance Cycle", updated: "Jan 15", status: "completed", team: "Engineering · 11 reports",
+    summary: { total: 11, done: 11, overdue: 0, needsYou: 0 },
+    items: [
+      { id: 60, kind: "review", title: "All reviews delivered", status: "completed", stat: "11/11 · Closed Jan 12" },
+      { id: 61, kind: "session", title: "Calibration session", status: "completed", stat: "Recorded · Dec 18" },
+      { id: 62, kind: "survey", title: "Review cycle feedback", status: "completed", stat: "9/11 responses · 4.2/5 avg" },
+    ]},
+];
+
+const TEAM_READINESS = [
+  { name: "Carlos Diaz", role: "Sr Engineer", status: "good", trainings: 8, completed: 8, flag: null, goals: { total: 4, onTrack: 3, atRisk: 1, met: 0 }, competencies: [{ name: "System Design", level: 4, target: 4 },{ name: "Code Quality", level: 4, target: 4 },{ name: "Mentoring", level: 2, target: 3 },{ name: "Communication", level: 3, target: 3 }], brief: "Carlos is strong technically — System Design and Code Quality are both at target. His one gap is Mentoring: he's at level 2, target is 3. He hasn't logged any mentoring sessions this quarter despite having two juniors on the team.\n\nHis 'Lead a cross-team initiative' goal is at risk — he was supposed to drive the API migration but it stalled when Elena got pulled to the AWS project. The other 3 goals are on track.\n\nHe asked to attend React Conference Berlin (€890, pending your approval). Might be a good moment to tie that to a stretch goal.", questions: ["What should I bring up in my 1:1?", "Is he ready for a lead role?", "How does he compare to Laura?"] },
+  { name: "Sofia Mendez", role: "Engineer", status: "good", trainings: 6, completed: 6, flag: null, goals: { total: 3, onTrack: 3, atRisk: 0, met: 0 }, competencies: [{ name: "Frontend", level: 4, target: 4 },{ name: "UX Writing", level: 3, target: 3 },{ name: "Testing", level: 3, target: 3 },{ name: "System Design", level: 2, target: 3 }], brief: "Sofia is on track across the board. All 3 goals are progressing well. Her one skill gap is System Design — she's interested in growing into architecture. She mentioned this in her last self-assessment.\n\nShe requested UX Writing Certification (€1,200, pending your approval). It aligns with her growth plan and she's already the team's go-to for UI copy.", questions: ["What growth path makes sense for her?", "Should I pair her with Carlos on system design?"] },
+  { name: "Pablo Ruiz", role: "Engineer", status: "warning", trainings: 5, completed: 3, flag: "2 overdue trainings", goals: { total: 3, onTrack: 1, atRisk: 2, met: 0 }, competencies: [{ name: "Backend", level: 3, target: 3 },{ name: "DevOps", level: 1, target: 3 },{ name: "Testing", level: 2, target: 3 },{ name: "Communication", level: 2, target: 3 }], brief: "Pablo has 2 overdue trainings — both DevOps-related. His DevOps skill is at level 1 against a target of 3. He was assigned to the infra rotation 2 months ago but hasn't ramped.\n\n2 of his 3 goals are at risk, both tied to DevOps competency. His backend work is solid. The pattern suggests he's struggling with the role change, not with capability.\n\nIn his last 1:1 he said the DevOps training material feels too theoretical. He asked for a hands-on pairing session instead.", questions: ["Should I adjust his goals?", "Who could pair with him on DevOps?", "Draft a development plan"] },
+  { name: "Elena Torres", role: "Jr Engineer", status: "warning", trainings: 7, completed: 5, flag: "AWS cert expiring", goals: { total: 4, onTrack: 2, atRisk: 1, met: 1 }, competencies: [{ name: "Cloud/AWS", level: 2, target: 3 },{ name: "Backend", level: 2, target: 3 },{ name: "Testing", level: 3, target: 3 },{ name: "Collaboration", level: 3, target: 3 }], brief: "Elena's AWS certification expires April 12 — she needs to renew. She's been pulled into the migration project which has taken time away from training.\n\nShe already met 1 goal (Testing framework setup) ahead of schedule. Her at-risk goal is the AWS one, directly tied to the cert gap. She's growing fast — promoted from intern 8 months ago.", questions: ["Schedule her cert renewal?", "Is she on track for mid-level promotion?"] },
+  { name: "Anna Schmidt", role: "Sr Engineer", status: "new", trainings: 6, completed: 2, flag: "Day 2 — onboarding", goals: { total: 0, onTrack: 0, atRisk: 0, met: 0 }, competencies: [{ name: "System Design", level: 4, target: 4 },{ name: "Backend", level: 4, target: 4 },{ name: "Mentoring", level: 3, target: 3 },{ name: "Factorial", level: 0, target: 2 }], brief: "Anna started yesterday. She's a senior hire from Zalando — strong on System Design and Backend. Her onboarding plan has 6 items; she completed Company Culture & Values on day 1 and started Engineering Tooling.\n\nNo goals set yet — typically set during week 2 with manager. Based on her interview notes, she was hired to lead the payments integration. You might want to set goals around that.\n\nShe doesn't know anyone on the team yet. Her 1:1 with you is scheduled for March 28.", questions: ["Draft 30-day goals for her", "Who should be her onboarding buddy?", "What did we discuss in her interviews?"] },
+  { name: "Miguel Herrera", role: "Engineer", status: "offboarding", trainings: 0, completed: 0, flag: "Last day Monday", goals: null, competencies: null, brief: "Miguel's last day is Monday. His exit interview is booked for Friday 3pm. He has no pending trainings or reviews to complete.\n\nHe owns 3 internal documentation pages and is the only person with access to the legacy billing scripts. You'll want to ensure knowledge transfer before he leaves.\n\nHis departure was unexpected to him — handle the exit interview sensitively.", questions: ["What knowledge needs to transfer?", "Who takes over his responsibilities?", "Prep my exit interview notes"] },
+  { name: "Laura Vega", role: "Sr Engineer", status: "good", trainings: 9, completed: 9, flag: null, goals: { total: 4, onTrack: 2, atRisk: 0, met: 2 }, competencies: [{ name: "System Design", level: 4, target: 4 },{ name: "Mentoring", level: 4, target: 4 },{ name: "Code Quality", level: 4, target: 4 },{ name: "Leadership", level: 3, target: 4 }], brief: "Laura is your strongest performer. She's already met 2 of 4 goals and the other 2 are on track. All skills at target except Leadership (3/4) — she's actively working on it through the BCN Leadership Program.\n\nShe mentored 2 juniors last quarter and both improved their review scores. She's the most likely candidate for a tech lead promotion in H2.\n\nHer only gap is exposure to cross-functional work. She hasn't led anything outside engineering yet.", questions: ["Is she ready for tech lead?", "What would a promotion case look like?", "Compare her to Carlos"] },
+  { name: "Tomás Gil", role: "Engineer", status: "risk", trainings: 4, completed: 1, flag: "GDPR cert expired · 3 overdue", goals: { total: 3, onTrack: 0, atRisk: 3, met: 0 }, competencies: [{ name: "Backend", level: 2, target: 3 },{ name: "Security", level: 1, target: 3 },{ name: "Testing", level: 1, target: 2 },{ name: "Communication", level: 1, target: 2 }], brief: "Tomás is your biggest concern right now. His GDPR certification expired March 30 — under Spain's labor regulation, he technically can't handle personal data until recertified. He also has 3 overdue trainings.\n\nAll 3 of his goals are at risk. His Q1 self-assessment is still pending (due tomorrow). In his last 1:1 he mentioned feeling overwhelmed after the team reorg.\n\nSkill-wise, he's below target in every area. Security is the biggest gap — level 1 against a target of 3. He was moved from a frontend team 4 months ago and hasn't ramped on backend security practices yet.", questions: ["Draft talking points for a support conversation", "What training would close his biggest gaps?", "Show me his trajectory over the last 6 months"] },
+];
+
+const READINESS_STATUS = { good: { label: "Ready", color: T.positive }, warning: { label: "Attention", color: T.warning }, risk: { label: "At risk", color: T.critical }, new: { label: "Onboarding", color: T.info }, offboarding: { label: "Leaving", color: T.textDisabled } };
+
+function ProgressRing({ size, stroke, progress, color, bgColor }) {
+  const r = (size - stroke) / 2;
+  const circ = 2 * Math.PI * r;
+  const offset = circ - (progress / 100) * circ;
+  return (
+    <svg width={size} height={size} style={{ transform: "rotate(-90deg)", flexShrink: 0 }}>
+      <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={bgColor || T.borderLight} strokeWidth={stroke} />
+      <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeDasharray={circ} strokeDashoffset={offset} strokeLinecap="round" style={{ transition: "stroke-dashoffset 0.4s ease" }} />
+    </svg>
+  );
+}
+
+function WorkspaceView() {
+  const [openSpace, setOpenSpace] = useState(null);
+  const [activePerson, setActivePerson] = useState(null);
+  const [search, setSearch] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
+  const [goalsExpanded, setGoalsExpanded] = useState(false);
+
+  const active = WORKSPACES.filter(s => s.status !== "completed");
+  const archived = WORKSPACES.filter(s => s.status === "completed");
+
+  // Person briefing
+  if (activePerson !== null) {
+    const person = TEAM_READINESS[activePerson];
+    if (!person) return null;
+    const rs = READINESS_STATUS[person.status];
+    const initials = person.name.split(" ").map(n => n[0]).join("");
+    const ringColor = person.status === "good" ? T.positive : person.status === "risk" ? T.critical : person.status === "warning" ? T.warning : person.status === "new" ? T.info : T.textDisabled;
+    const pct = person.trainings > 0 ? Math.round((person.completed / person.trainings) * 100) : 0;
+    return (
+      <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+        <div style={{ padding: "16px 24px", borderBottom: `1px solid ${T.border}`, background: T.card, flexShrink: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, maxWidth: 640, margin: "0 auto" }}>
+            <button onClick={() => setActivePerson(null)} style={{ width: 28, height: 28, borderRadius: T.radiusSm, border: `1px solid ${T.border}`, background: T.card, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: T.textSecondary }}><LIcon name="chevron-left" size={14} /></button>
+            <div style={{ position: "relative", width: 40, height: 40 }}>
+              {person.trainings > 0 ? <ProgressRing size={40} stroke={3} progress={pct} color={ringColor} /> : <svg width={40} height={40}><circle cx={20} cy={20} r={18.5} fill="none" stroke={T.borderLight} strokeWidth={3} /></svg>}
+              <div style={{ position: "absolute", inset: 4, borderRadius: "50%", background: T.bg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: T.textSecondary }}>{initials}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 15, fontWeight: 700, color: T.text }}>{person.name}</div>
+              <div style={{ fontSize: 12, color: T.textMuted }}>{person.role} <span style={{ color: rs.color, fontWeight: 600, fontSize: 11 }}>· {rs.label}</span></div>
+            </div>
+          </div>
+        </div>
+        <div style={{ flex: 1, overflowY: "auto", background: T.card }}>
+          <div style={{ maxWidth: 640, margin: "0 auto", padding: "28px 24px" }}>
+            <div style={{ marginBottom: 28 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
+                <AgentAvatar agent="one" size={20} />
+                <span style={{ fontSize: 12, fontWeight: 600, color: T.textMuted }}>ONE</span>
+              </div>
+              <p style={{ margin: 0, fontSize: 14, color: T.textSecondary, lineHeight: 1.75, whiteSpace: "pre-line" }}>{person.brief || "No briefing available."}</p>
+            </div>
+            {person.questions && person.questions.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                {person.questions.map((q, qi) => (
+                  <button key={qi} style={{ textAlign: "left", padding: "10px 14px", fontSize: 13, color: T.text, background: T.bg, border: `1px solid ${T.borderLight}`, borderRadius: T.radius, cursor: "pointer", fontWeight: 500, fontFamily: "Inter, system-ui, sans-serif", transition: "border-color 0.15s" }}
+                    onMouseEnter={e => e.currentTarget.style.borderColor = T.border}
+                    onMouseLeave={e => e.currentTarget.style.borderColor = T.borderLight}>{q}</button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Workspace drill-in with ONE briefing
+  if (openSpace) {
+    const space = WORKSPACES.find(s => s.id === openSpace);
+    if (!space) return null;
+    const su = space.summary;
+    const pct = su && su.total > 0 ? Math.round((su.done / su.total) * 100) : 0;
+    const ringColor = su && su.overdue > 0 ? T.warning : T.positive;
+    return (
+      <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+        <div style={{ padding: "14px 24px", borderBottom: `1px solid ${T.border}`, background: T.card, flexShrink: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <button onClick={() => setOpenSpace(null)} style={{ width: 28, height: 28, borderRadius: T.radiusSm, border: `1px solid ${T.border}`, background: T.card, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: T.textSecondary }}><LIcon name="chevron-left" size={14} /></button>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 15, fontWeight: 700, color: T.text }}>{space.title}</div>
+              <div style={{ fontSize: 11, color: T.textMuted, marginTop: 1 }}>{space.team}</div>
+            </div>
+            {su && (
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                {su.overdue > 0 && <span style={{ fontSize: 10, fontWeight: 600, color: T.critical }}>{su.overdue} overdue</span>}
+                {su.needsYou > 0 && <span style={{ fontSize: 10, fontWeight: 600, color: T.warning }}>{su.needsYou} needs you</span>}
+                <span style={{ fontSize: 10, color: T.textMuted }}>{su.done}/{su.total}</span>
+                <div style={{ position: "relative", width: 36, height: 36 }}>
+                  <ProgressRing size={36} stroke={3} progress={pct} color={ringColor} />
+                  <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 9, fontWeight: 700, color: T.text }}>{pct}%</span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+        <div style={{ flex: 1, overflowY: "auto", padding: "24px 24px" }}>
+          {space.brief && (
+            <div style={{ marginBottom: 24 }}>
+              <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
+                <div style={{ width: 28, height: 28, borderRadius: "50%", background: T.dark, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 2 }}><LIcon name="zap" size={13} color="#fff" /></div>
+                <div style={{ flex: 1 }}>
+                  {space.brief.split("\n\n").map((p, i) => (
+                    <p key={i} style={{ fontSize: 13, lineHeight: 1.65, color: T.text, margin: 0, marginBottom: i < space.brief.split("\n\n").length - 1 ? 12 : 0 }}>{p}</p>
+                  ))}
+                </div>
+              </div>
+              {space.questions && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginLeft: 40 }}>
+                  {space.questions.map((q, i) => (
+                    <button key={i} style={{ padding: "6px 12px", fontSize: 11, fontWeight: 500, color: T.primary, background: T.primaryLight, border: `1px solid ${T.primarySubtle}`, borderRadius: 20, cursor: "pointer", transition: "all 0.15s", whiteSpace: "nowrap" }}
+                      onMouseEnter={e => e.currentTarget.style.background = T.primarySubtle}
+                      onMouseLeave={e => e.currentTarget.style.background = T.primaryLight}>{q}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          <div style={{ borderTop: `1px solid ${T.borderLight}`, paddingTop: 16 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+              <span style={{ fontSize: 10, fontWeight: 600, color: T.textDisabled, textTransform: "uppercase", letterSpacing: "0.05em" }}>All items</span>
+              <div style={{ flex: 1, height: 1, background: T.borderLight }} />
+              <span style={{ fontSize: 10, color: T.textMuted }}>{space.items.length}</span>
+            </div>
+            {space.items.map(item => {
+              const km = KIND_META[item.kind];
+              const ism = STATUS_META[item.status];
+              const isOverdue = item.stat && item.stat.includes("overdue");
+              return (
+                <div key={item.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 8px", borderRadius: 6, cursor: "pointer", transition: "background 0.1s" }}
+                  onMouseEnter={e => e.currentTarget.style.background = T.bg}
+                  onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+                  <LIcon name={km.icon} size={13} color={T.textMuted} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ fontSize: 12, fontWeight: 500, color: T.text }}>{item.title}</span>
+                    <span style={{ fontSize: 11, color: isOverdue ? T.critical : T.textMuted, marginLeft: 8 }}>{item.stat}</span>
+                  </div>
+                  <span style={{ fontSize: 9, fontWeight: 600, color: ism.color, textTransform: "uppercase", letterSpacing: "0.03em", flexShrink: 0 }}>{ism.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Top-level workspace
+  const filtered = search ? WORKSPACES.filter(s => s.title.toLowerCase().includes(search.toLowerCase()) || s.team.toLowerCase().includes(search.toLowerCase())) : active;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+      <div style={{ padding: "12px 24px", borderBottom: `1px solid ${T.border}`, background: T.card, flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, background: T.bg, border: `1px solid ${T.borderLight}`, borderRadius: T.radius, padding: "8px 12px" }}>
+          <LIcon name="search" size={14} color={T.textMuted} />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search workspaces, people, content..." style={{ flex: 1, border: "none", background: "transparent", outline: "none", fontSize: 13, color: T.text, fontFamily: "Inter, system-ui, sans-serif" }} />
+        </div>
+      </div>
+      <div style={{ flex: 1, overflowY: "auto", padding: "20px 24px" }}>
+        {/* Goals strip */}
+        {!search && (() => {
+          const myGoals = [
+            { goal: "Close all Engineering compliance gaps before April", progress: 81, status: "warning", linked: "gdpr", note: "8 still overdue" },
+            { goal: "Promote 2 engineers to senior by H2", progress: 50, status: "good", linked: null, note: "Laura ready, Carlos close" },
+            { goal: "Fill Senior Backend role by end of Q1", progress: 75, status: "warning", linked: "hire-be", note: "Laia at offer stage" },
+            { goal: "Zero skill gaps in Security across team", progress: 25, status: "risk", linked: null, note: "Tomás at level 1" },
+            { goal: "Run new manager training for BCN office", progress: 10, status: "good", linked: "leadership-bcn", note: "Sessions planned, not started" },
+          ];
+          const companyGoals = [
+            { label: "Attrition", value: "6.2%", status: "good" },
+            { label: "Compliance", value: "81%", status: "warning" },
+            { label: "eNPS", value: "44", status: "good" },
+            { label: "Roles filled", value: "8/12", status: "warning" },
+          ];
+          const onTrack = myGoals.filter(g => g.status === "good").length;
+          const atRisk = myGoals.filter(g => g.status !== "good").length;
+          return (
+            <div style={{ marginBottom: 16 }}>
+              <div onClick={() => setGoalsExpanded(!goalsExpanded)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", background: T.bg, borderRadius: T.radiusSm, cursor: "pointer", border: `1px solid ${T.borderLight}`, transition: "border-color 0.15s" }}
+                onMouseEnter={e => e.currentTarget.style.borderColor = T.border}
+                onMouseLeave={e => e.currentTarget.style.borderColor = T.borderLight}>
+                <LIcon name="target" size={13} color={T.textMuted} />
+                <span style={{ fontSize: 11, fontWeight: 600, color: T.textSecondary }}>Goals</span>
+                <div style={{ display: "flex", gap: 12, flex: 1, marginLeft: 4 }}>
+                  {companyGoals.map((cg, i) => (
+                    <span key={i} style={{ fontSize: 11, color: T.textMuted }}>
+                      <span style={{ color: cg.status === "good" ? T.positive : T.warning, fontWeight: 600 }}>{cg.value}</span>
+                      {" "}<span style={{ fontSize: 10 }}>{cg.label}</span>
+                    </span>
+                  ))}
+                </div>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <span style={{ fontSize: 10, color: T.positive, fontWeight: 600 }}>{onTrack} on track</span>
+                  <span style={{ fontSize: 10, color: T.warning, fontWeight: 600 }}>{atRisk} at risk</span>
+                </div>
+                <LIcon name="chevron-down" size={12} color={T.textDisabled} style={{ transform: goalsExpanded ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s" }} />
+              </div>
+              {goalsExpanded && (
+                <div style={{ marginTop: 8, padding: "12px", background: T.card, border: `1px solid ${T.borderLight}`, borderRadius: T.radiusSm }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                    {myGoals.map((mg, i) => (
+                      <div key={i} onClick={e => { e.stopPropagation(); if (mg.linked) setOpenSpace(mg.linked); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 8px", borderRadius: 6, cursor: mg.linked ? "pointer" : "default", transition: "background 0.15s" }}
+                        onMouseEnter={e => e.currentTarget.style.background = T.bg}
+                        onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+                        <div style={{ width: 6, height: 6, borderRadius: "50%", background: mg.status === "good" ? T.positive : mg.status === "warning" ? T.warning : T.critical, flexShrink: 0 }} />
+                        <span style={{ fontSize: 12, color: T.text, flex: 1 }}>{mg.goal}</span>
+                        <span style={{ fontSize: 10, color: T.textMuted, flexShrink: 0 }}>{mg.note}</span>
+                        {mg.linked && <LIcon name="chevron-right" size={10} color={T.textDisabled} />}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* Initiative cards */}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          {filtered.map(space => {
+            const su = space.summary;
+            const pct = su && su.total > 0 ? Math.round((su.done / su.total) * 100) : 0;
+            const ringColor = su && su.overdue > 0 ? T.warning : su && pct === 100 ? T.positive : T.textSecondary;
+            return (
+              <div key={space.id} onClick={() => setOpenSpace(space.id)} style={{ background: T.card, border: `1px solid ${T.borderLight}`, borderRadius: T.radiusMd, padding: "16px", cursor: "pointer", transition: "border-color 0.15s, box-shadow 0.15s" }}
+                onMouseEnter={e => { e.currentTarget.style.borderColor = T.border; e.currentTarget.style.boxShadow = T.shadow; }}
+                onMouseLeave={e => { e.currentTarget.style.borderColor = T.borderLight; e.currentTarget.style.boxShadow = "none"; }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
+                  {su && (
+                    <div style={{ position: "relative", width: 44, height: 44 }}>
+                      <ProgressRing size={44} stroke={3.5} progress={pct} color={ringColor} />
+                      <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, color: T.text }}>{pct}%</span>
+                    </div>
+                  )}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: T.text, marginBottom: 2 }}>{space.title}</div>
+                    <div style={{ fontSize: 11, color: T.textMuted }}>{space.team}</div>
+                  </div>
+                </div>
+                {su && (
+                  <div style={{ display: "flex", gap: 6, marginBottom: 12 }}>
+                    <div style={{ flex: 1, background: T.bg, borderRadius: T.radiusSm, padding: "6px 8px", textAlign: "center" }}>
+                      <div style={{ fontSize: 16, fontWeight: 700, color: T.text }}>{su.done}</div>
+                      <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.04em" }}>Done</div>
+                    </div>
+                    {su.overdue > 0 && (
+                      <div style={{ flex: 1, background: T.criticalLight, borderRadius: T.radiusSm, padding: "6px 8px", textAlign: "center" }}>
+                        <div style={{ fontSize: 16, fontWeight: 700, color: T.critical }}>{su.overdue}</div>
+                        <div style={{ fontSize: 9, color: T.critical, textTransform: "uppercase", letterSpacing: "0.04em" }}>Overdue</div>
+                      </div>
+                    )}
+                    {su.needsYou > 0 && (
+                      <div style={{ flex: 1, background: T.warningLight, borderRadius: T.radiusSm, padding: "6px 8px", textAlign: "center" }}>
+                        <div style={{ fontSize: 16, fontWeight: 700, color: T.warning }}>{su.needsYou}</div>
+                        <div style={{ fontSize: 9, color: T.warning, textTransform: "uppercase", letterSpacing: "0.04em" }}>Needs you</div>
+                      </div>
+                    )}
+                    <div style={{ flex: 1, background: T.bg, borderRadius: T.radiusSm, padding: "6px 8px", textAlign: "center" }}>
+                      <div style={{ fontSize: 16, fontWeight: 700, color: T.textMuted }}>{su.total - su.done - (su.overdue || 0)}</div>
+                      <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.04em" }}>Remaining</div>
+                    </div>
+                  </div>
+                )}
+                <div style={{ display: "flex", gap: 10 }}>
+                  {Object.entries(space.items.reduce((acc, item) => { acc[item.kind] = (acc[item.kind] || 0) + 1; return acc; }, {})).map(([kind, count]) => {
+                    const km = KIND_META[kind]; if (!km) return null;
+                    return <div key={kind} style={{ display: "flex", alignItems: "center", gap: 3 }}><LIcon name={km.icon} size={10} color={T.textDisabled} /><span style={{ fontSize: 10, color: T.textMuted }}>{count}</span></div>;
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Team */}
+        {!search && (
+          <div style={{ marginTop: 28 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.04em" }}>My Team</span>
+              <div style={{ display: "flex", gap: 12 }}>
+                {Object.entries(TEAM_READINESS.reduce((acc, p) => { acc[p.status] = (acc[p.status] || 0) + 1; return acc; }, {})).map(([status, count]) => {
+                  const rs = READINESS_STATUS[status];
+                  return <div key={status} style={{ display: "flex", alignItems: "center", gap: 4 }}><div style={{ width: 6, height: 6, borderRadius: "50%", background: rs.color }} /><span style={{ fontSize: 10, color: T.textMuted }}>{count} {rs.label.toLowerCase()}</span></div>;
+                })}
+              </div>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
+              {TEAM_READINESS.map((person, i) => {
+                const rs = READINESS_STATUS[person.status];
+                const pct = person.trainings > 0 ? Math.round((person.completed / person.trainings) * 100) : 0;
+                const initials = person.name.split(" ").map(n => n[0]).join("");
+                const ringColor = person.status === "good" ? T.positive : person.status === "risk" ? T.critical : person.status === "warning" ? T.warning : person.status === "new" ? T.info : T.textDisabled;
+                const g = person.goals;
+                const comps = person.competencies;
+                return (
+                  <div key={i} onClick={() => setActivePerson(i)} style={{ background: T.card, border: `1px solid ${T.borderLight}`, borderRadius: T.radiusMd, padding: "14px 10px", display: "flex", flexDirection: "column", alignItems: "center", cursor: "pointer", transition: "border-color 0.15s, box-shadow 0.15s" }}
+                    onMouseEnter={e => { e.currentTarget.style.borderColor = T.border; e.currentTarget.style.boxShadow = T.shadow; }}
+                    onMouseLeave={e => { e.currentTarget.style.borderColor = T.borderLight; e.currentTarget.style.boxShadow = "none"; }}>
+                    <div style={{ position: "relative", width: 48, height: 48, marginBottom: 8 }}>
+                      {person.trainings > 0 ? <ProgressRing size={48} stroke={3} progress={pct} color={ringColor} /> : <svg width={48} height={48}><circle cx={24} cy={24} r={22.5} fill="none" stroke={T.borderLight} strokeWidth={3} /></svg>}
+                      <div style={{ position: "absolute", inset: 5, borderRadius: "50%", background: T.bg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, color: T.textSecondary }}>{initials}</div>
+                    </div>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: T.text, textAlign: "center", marginBottom: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%" }}>{person.name.split(" ")[0]}</div>
+                    <div style={{ fontSize: 10, color: T.textMuted, marginBottom: 6 }}>{person.role}</div>
+                    {person.flag ? (
+                      <div style={{ fontSize: 9, color: ringColor, fontWeight: 600, textAlign: "center", lineHeight: 1.3 }}>{person.flag}</div>
+                    ) : g && g.total > 0 ? (
+                      <div style={{ fontSize: 9, color: g.atRisk > 0 ? T.warning : T.textMuted, textAlign: "center" }}>
+                        {g.atRisk > 0 ? `${g.atRisk} goal${g.atRisk > 1 ? "s" : ""} at risk` : g.met > 0 ? `${g.met}/${g.total} goals met` : `${g.onTrack}/${g.total} on track`}
+                        {comps && (() => { const gaps = comps.filter(c => c.level < c.target); return gaps.length > 0 ? ` · ${gaps.length} skill gap${gaps.length > 1 ? "s" : ""}` : ""; })()}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Archived */}
+        {!search && archived.length > 0 && (
+          <div style={{ marginTop: 24 }}>
+            <button onClick={() => setShowArchived(!showArchived)} style={{ display: "flex", alignItems: "center", gap: 6, border: "none", background: "transparent", cursor: "pointer", padding: "4px 0", color: T.textMuted, fontSize: 12, fontWeight: 500 }}>
+              <LIcon name="chevron-down" size={12} color={T.textMuted} style={{ transform: showArchived ? "rotate(0)" : "rotate(-90deg)", transition: "transform 0.15s" }} />
+              Completed ({archived.length})
+            </button>
+            {showArchived && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
+                {archived.map(space => (
+                  <div key={space.id} onClick={() => setOpenSpace(space.id)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: T.radius, cursor: "pointer", background: T.bg, transition: "background 0.1s" }}
+                    onMouseEnter={e => e.currentTarget.style.background = T.borderLight}
+                    onMouseLeave={e => e.currentTarget.style.background = T.bg}>
+                    <LIcon name="folder" size={14} color={T.textDisabled} />
+                    <span style={{ flex: 1, fontSize: 13, color: T.textMuted }}>{space.title}</span>
+                    <span style={{ fontSize: 11, color: T.textDisabled }}>{space.team}</span>
+                    <span style={{ fontSize: 10, color: T.textDisabled }}>{space.updated}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── PLANNER ───
+function PlannerView({ data }) {
+  const [wo, setWo] = useState(0);
+  const base = new Date(2026, 2, 23);
+  const start = new Date(base); start.setDate(start.getDate() + wo * 7);
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
+  const dn = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  const mn = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const today = "2026-03-26";
+  function fk(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+  function fr() { const s=days[0],e=days[6]; return s.getMonth()===e.getMonth()?`${mn[s.getMonth()]} ${s.getDate()}–${e.getDate()}, ${s.getFullYear()}`:`${mn[s.getMonth()]} ${s.getDate()} – ${mn[e.getMonth()]} ${e.getDate()}`; }
+  const cal = data.calendar || {};
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+      <div style={{ padding: "12px 24px", borderBottom: `1px solid ${T.border}`, background: T.card, display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
+        <button onClick={() => setWo(0)} style={{ fontSize: 12, padding: "6px 14px", borderRadius: T.radius, border: "none", background: wo===0?T.primary:T.bg, color: wo===0?"white":T.textSecondary, cursor: "pointer", fontWeight: 600 }}>Today</button>
+        <button onClick={() => setWo(w=>w-1)} style={{ width:28,height:28,borderRadius:T.radius,border:`1px solid ${T.border}`,background:T.card,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",color:T.textSecondary }}><LIcon name="chevron-left" size={14} /></button>
+        <button onClick={() => setWo(w=>w+1)} style={{ width:28,height:28,borderRadius:T.radius,border:`1px solid ${T.border}`,background:T.card,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",color:T.textSecondary }}><LIcon name="chevron-right" size={14} /></button>
+        <span style={{ fontSize:14,fontWeight:600,color:T.text }}>{fr()}</span>
+      </div>
+      <div style={{ flex:1,display:"flex",overflowY:"auto" }}>
+        {days.map((day,di) => {
+          const key=fk(day),isT=key===today,isW=di>=5,evts=cal[key]||[];
+          return (
+            <div key={di} style={{ flex:1,minWidth:0,borderRight:di<6?`1px solid ${T.borderLight}`:"none",background:isW?T.bg:T.card,display:"flex",flexDirection:"column" }}>
+              <div style={{ padding:"10px 8px",borderBottom:`1px solid ${T.borderLight}`,textAlign:"center",flexShrink:0 }}>
+                <div style={{ fontSize:11,fontWeight:500,color:isT?T.primary:T.textMuted,textTransform:"uppercase",letterSpacing:.5 }}>{dn[di]}</div>
+                <div style={{ fontSize:20,fontWeight:700,color:isT?"#fff":T.text,width:36,height:36,borderRadius:"50%",display:"inline-flex",alignItems:"center",justifyContent:"center",background:isT?T.primary:"transparent",marginTop:2 }}>{day.getDate()}</div>
+              </div>
+              <div style={{ flex:1,padding:4,display:"flex",flexDirection:"column",gap:4 }}>
+                {evts.map((ev,ei) => { const st=CAL_S[ev.type]||CAL_S.meeting; return (
+                  <div key={ei} style={{ background:st.bg,borderRadius:T.radius,padding:"6px 8px",borderLeft:`3px solid ${st.dot}`,cursor:"pointer" }}>
+                    <div style={{ display:"flex",alignItems:"center",gap:4,marginBottom:2 }}>
+                      <span style={{ fontSize:10,fontWeight:600,color:st.color }}>{ev.time}</span>
+                      {ev.agent && <LIcon name="bot" size={9} color={st.color} style={{ opacity:.7 }} />}
+                    </div>
+                    <div style={{ fontSize:11,fontWeight:500,color:T.text,lineHeight:1.3 }}>{ev.title}</div>
+                  </div>
+                );})}
+                {evts.length===0&&!isW&&<div style={{ flex:1,display:"flex",alignItems:"center",justifyContent:"center" }}><span style={{ fontSize:10,color:T.border }}>—</span></div>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ─── Placeholder views ───
+function PlaceholderView({ title }) {
+  return <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: T.textMuted, fontSize: 14 }}>{title} view</div>;
+}
+
+// ─── MEMORY FOLDERS ───
+function MemoryFolders({ memories }) {
+  const [openFolders, setOpenFolders] = useState({});
+  const grouped = {};
+  memories.forEach(m => { const cat = m.category || "Other"; if (!grouped[cat]) grouped[cat] = []; grouped[cat].push(m); });
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      {Object.keys(grouped).map(cat => {
+        const items = grouped[cat];
+        const isOpen = openFolders[cat] || false;
+        return (
+          <div key={cat} style={{ borderRadius: T.radius, border: `1px solid ${T.border}`, overflow: "hidden", background: T.card }}>
+            <button onClick={() => setOpenFolders(p => ({ ...p, [cat]: !p[cat] }))} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", border: "none", background: isOpen ? T.bg : "transparent", cursor: "pointer" }}>
+              <LIcon name={isOpen ? "folder-open" : "folder"} size={12} color={T.textMuted} />
+              <span style={{ fontSize: 11, fontWeight: 600, color: T.text }}>{cat}</span>
+              <span style={{ fontSize: 10, color: T.textMuted, background: T.bg, padding: "1px 6px", borderRadius: T.radius, fontWeight: 500 }}>{items.length}</span>
+              <div style={{ flex: 1 }} />
+              <LIcon name="chevron-down" size={11} color={T.textMuted} style={{ transform: isOpen ? "rotate(0)" : "rotate(-90deg)", transition: "transform .15s" }} />
+            </button>
+            {isOpen && (
+              <div style={{ padding: "4px 8px 8px", display: "flex", flexDirection: "column", gap: 4 }}>
+                {items.map((m, i) => (
+                  <div key={i} style={{ padding: "8px 10px", borderRadius: 6, background: T.bg }}>
+                    <div style={{ fontSize: 11, color: T.text, lineHeight: 1.4, marginBottom: 3 }}>"{m.text}"</div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 10, color: T.textMuted }}>
+                      <span>{m.learned}</span><span>·</span><span>{m.date}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ─── RIGHT PANEL ───
+function TransparencyPanel({ data }) {
+  return (
+    <div>
+      <Section iconName="brain" title="Memory" count={data.cloneMemory.length} defaultOpen={true}>
+        <MemoryFolders memories={data.cloneMemory} />
+      </Section>
+      <Section iconName="refresh-cw" title="Automations" count={data.cloneAutomations.length} defaultOpen={false}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          {data.cloneAutomations.map((a, i) => (
+            <div key={i} style={{ padding: "10px 12px", borderRadius: T.radius, background: T.bg, border: `1px solid ${T.border}` }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: T.text, marginBottom: 2 }}>{a.name}</div>
+              <div style={{ fontSize: 11, color: T.textSecondary, lineHeight: 1.4, marginBottom: 3 }}>{a.description}</div>
+              <div style={{ fontSize: 10, color: T.textMuted }}>{a.trigger}</div>
+            </div>
+          ))}
+        </div>
+      </Section>
+    </div>
+  );
+}
+
+// ─── CHAT BAR ───
+function ChatBar() {
+  return (
+    <div style={{ padding: "10px 24px", borderTop: `1px solid ${T.border}`, background: T.card, flexShrink: 0 }}>
+      <div style={{ maxWidth: 640, margin: "0 auto", display: "flex", alignItems: "center", gap: 8, background: T.bg, border: `1px solid ${T.border}`, borderRadius: T.radiusLg, padding: "10px 14px" }}>
+        <div style={{ width: 22, height: 22, borderRadius: "50%", background: T.dark, display: "flex", alignItems: "center", justifyContent: "center", color: "white", fontWeight: 700, fontSize: 9, flexShrink: 0 }}>1</div>
+        <LIcon name="plus" size={14} color={T.textMuted} />
+        <span style={{ fontSize: 13, color: T.textMuted, flex: 1 }}>Ask ONE anything or create something...</span>
+        <button style={{ width: 32, height: 32, borderRadius: T.radius, border: "none", background: T.primary, color: "white", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><LIcon name="send" size={13} color="#fff" /></button>
+      </div>
+    </div>
+  );
+}
+
+// ─── MAIN ───
+function FactorialCockpit() {
+  const [currentView, setCurrentView] = useState("home");
+  const [panelOpen, setPanelOpen] = useState(true);
+  const reviewCount = UNIFIED.audit.filter(a => a.status === "needs_review").length;
+
+  return (
+    <div style={{ fontFamily: "'Inter',system-ui,-apple-system,sans-serif", background: T.bg, color: T.text, height: "100vh", overflow: "hidden", display: "flex" }}>
+      {/* LEFT NAV */}
+      <div style={{ width: 64, flexShrink: 0, background: T.sidebar, borderRight: `1px solid ${T.border}`, display: "flex", flexDirection: "column", alignItems: "center", paddingTop: 16, gap: 4 }}>
+        <div style={{ width: 36, height: 36, borderRadius: T.radius, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 20 }}>
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M4.38 18.43C2.91 16.69 2.03 14.45 2.03 12c0-5.51 4.46-9.97 9.97-9.97s9.97 4.46 9.97 9.97c0 2.45-.88 4.69-2.35 6.43.5.32.99.66 1.45 1.03l.2.16C22.98 17.55 24 14.89 24 12 24 5.37 18.63 0 12 0S0 5.37 0 12c0 2.89 1.02 5.55 2.73 7.62l.2-.16c.46-.37.95-.71 1.45-1.03z" fill="#1E1E31"/><path d="M19.56 21.32C17.49 23 14.86 24 12 24s-5.49-1-7.56-2.68C6.51 19.65 9.14 18.65 12 18.65s5.49 1 7.56 2.68z" fill="#1E1E31"/><circle cx="12" cy="11.63" r="4.43" fill="#1E1E31"/></svg>
+        </div>
+        {Object.entries(VIEWS).map(([k, v]) => {
+          const isA = currentView === k;
+          return (
+            <button key={k} onClick={() => setCurrentView(k)} title={v.label} style={{ width: 46, height: 46, borderRadius: T.radius, border: "none", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, background: isA ? T.sidebarActive : "transparent", color: isA ? T.primary : T.textMuted, transition: "all 0.15s" }}>
+              <LIcon name={v.icon} size={18} strokeWidth={isA ? 2.2 : 1.8} color={isA ? T.primary : T.textMuted} />
+              <span style={{ fontSize: 9, fontWeight: isA ? 600 : 400 }}>{v.label}</span>
+            </button>
+          );
+        })}
+        <div style={{ flex: 1 }} />
+        <div style={{ marginBottom: 16, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+          <div style={{ width: 30, height: 30, borderRadius: "50%", background: T.dark, border: "2px solid #515164", display: "flex", alignItems: "center", justifyContent: "center", color: "white", fontWeight: 700, fontSize: 12, position: "relative" }}>
+            1
+            <div style={{ position: "absolute", bottom: -1, right: -1, width: 10, height: 10, borderRadius: "50%", background: T.positive, border: "2px solid white" }} />
+          </div>
+          <span style={{ fontSize: 8, color: T.textMuted, fontWeight: 500 }}>ONE</span>
+        </div>
+      </div>
+
+      {/* MAIN */}
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <div style={{ background: T.card, borderBottom: `1px solid ${T.border}`, padding: "0 24px", display: "flex", alignItems: "center", justifyContent: "space-between", height: 48, flexShrink: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span style={{ fontSize: 15, fontWeight: 700, color: T.text, letterSpacing: "-0.01em" }}>Factorial</span>
+            <span style={{ fontSize: 11, fontWeight: 500, color: T.textMuted }}>Cockpit</span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 11, color: T.textMuted }}>
+            <span>Processed: <strong style={{ color: T.text }}>{UNIFIED.stats.processed}</strong></span>
+            <span style={{ color: T.border }}>|</span>
+            {reviewCount > 0 && (
+              <span style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 14px", borderRadius: T.radiusSm, border: `1px solid ${T.border}`, background: T.card, color: T.textSecondary, fontWeight: 500, fontSize: 11 }}>
+                <LIcon name="eye" size={11} color={T.textSecondary} /> {reviewCount} to review
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
+          <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+            <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+              {currentView === "home" && <ChatView data={UNIFIED} />}
+              {currentView === "ask" && <AskView />}
+              {currentView === "workspace" && <WorkspaceView />}
+              {currentView === "planner" && <PlannerView data={UNIFIED} />}
+              {currentView === "org" && <PlaceholderView title="Org Tree" />}
+              {currentView === "policies" && <PlaceholderView title="Policies" />}
+              {currentView === "reports" && <PlaceholderView title="Reports" />}
+            </div>
+            <ChatBar />
+          </div>
+
+          {/* RIGHT PANEL */}
+          {(currentView === "home" || currentView === "planner") && (
+            <div style={{ display: "flex", flexShrink: 0 }}>
+              <button onClick={() => setPanelOpen(p => !p)} style={{ width: 20, height: "100%", border: "none", borderLeft: `1px solid ${T.border}`, background: T.card, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: T.textMuted, padding: 0 }}>
+                <LIcon name={panelOpen ? "chevron-right" : "chevron-left"} size={12} color={T.textMuted} />
+              </button>
+              {panelOpen && (
+                <div style={{ width: 260, borderLeft: `1px solid ${T.borderLight}`, background: T.card, overflowY: "auto", padding: 16 }}>
+                  <TransparencyPanel data={UNIFIED} />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.render(<FactorialCockpit />, document.getElementById("root"));
+</script>
+</body>
+</html>
